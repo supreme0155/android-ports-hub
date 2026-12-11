@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android 遊戲移植 Hub</title>
+<style>
+:root{color-scheme:dark light;--bg:#0f1115;--card:#1a1e27;--text:#e8eaf0;--muted:#9aa3b5;--accent:#4ade80;--border:#2a3040}
+@media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#ffffff;--text:#171a21;--muted:#5b6474;--accent:#15803d;--border:#dde1e8}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px 16px 8px;max-width:1100px;margin:0 auto}
+h1{margin:0 0 6px;font-size:26px}.sub{color:var(--muted);font-size:14px;line-height:1.6}
+.controls{position:sticky;top:0;background:var(--bg);padding:12px 16px;z-index:5;border-bottom:1px solid var(--border)}
+.controls-inner{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px}
+input,select{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:15px}
+input[type=search]{flex:1 1 220px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+#count{color:var(--muted);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+.title{font-weight:700;font-size:16px;line-height:1.4;word-break:break-word}
+.meta{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.7}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--border);font-size:12px;margin:2px 4px 2px 0;color:var(--muted)}
+.badge.new{color:var(--accent);border-color:var(--accent)}
+.links{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.links a{font-size:13px;color:var(--accent);text-decoration:none;border:1px solid var(--border);padding:4px 10px;border-radius:999px}
+footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+<h1>Android 遊戲移植 Hub</h1>
+<div class="sub">合併 APKVision、Emporium、DroidPorts、APKPorts、NativePort 五個來源，共 1423 筆。靜態快照，資料時間 2026-12-11 19:45（台北時間），不會自動更新。</div>
+</header>
+<div class="controls"><div class="controls-inner">
+<input type="search" id="q" placeholder="搜尋遊戲名稱…" autocomplete="off">
+<select id="source"><option value="all">全部來源</option></select>
+<select id="platform"><option value="all">全部平台</option></select>
+<select id="genre"><option value="all">全部類型</option></select>
+<select id="kind"><option value="all">遊戲＋工具</option><option value="game">只看遊戲</option><option value="tool">只看工具</option></select>
+<select id="sort"><option value="newest">最新收錄</option><option value="title">名稱 A–Z</option><option value="sources">來源站數多到少</option></select>
+</div></div>
+<main><p id="count">載入中…</p><div class="grid" id="grid"></div></main>
+<footer>平台與移植方式：來源站沒有提供的標示「未確認／未提供」，不推測。本站不存放任何 APK 檔案，連結指向各來源站的條目頁面。</footer>
+<script>
+const SRC={apkvision:"APKVision",emporium:"Emporium",droidports:"DroidPorts",apkports:"APKPorts",nativeport:"NativePort"};
+const PLAT={pc:"PC",playstation:"PlayStation",xbox:"Xbox",nintendo:"Nintendo",multi:"多平台",other:"其他",unknown:"未確認"};
+const METH={recompilation:"靜態重編譯",decompilation:"反編譯","source-port":"原始碼移植","engine-recreation":"引擎重建","commercial-native":"官方原生移植",fangame:"粉絲遊戲","":"未提供",none:"未提供"};
+let ENTRIES=[];
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function fillSelect(id,values,labels){
+  const sel=$(id);
+  values.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=(labels&&labels[v])||v;sel.appendChild(o);});
+}
+function render(){
+  const q=$("q").value.trim().toLowerCase(),src=$("source").value,plat=$("platform").value,genre=$("genre").value,kind=$("kind").value,sort=$("sort").value;
+  let list=ENTRIES.filter(e=>
+    (kind==="all"||e.kind===kind)&&
+    (src==="all"||e.sources.includes(src))&&
+    (plat==="all"||e.platform===plat)&&
+    (genre==="all"||e.genres.includes(genre))&&
+    (!q||e.title.toLowerCase().includes(q)||(e.project||"").toLowerCase().includes(q))
+  );
+  if(sort==="title")list.sort((a,b)=>a.title.localeCompare(b.title));
+  else if(sort==="sources")list.sort((a,b)=>b.sources.length-a.sources.length||a.title.localeCompare(b.title));
+  else list.sort((a,b)=>(b.first_seen||"").localeCompare(a.first_seen||"")||a.title.localeCompare(b.title));
+  $("count").textContent="顯示 "+list.length+" 筆";
+  $("grid").innerHTML=list.slice(0,600).map(e=>{
+    const badges=[
+      e.is_new?'<span class="badge new">新收錄</span>':"",
+      e.kind==="tool"?'<span class="badge">工具</span>':"",
+      '<span class="badge">'+esc(PLAT[e.platform]||e.platform)+(e.platform_detail?" · "+esc(e.platform_detail):"")+(e.platform_year?" · "+e.platform_year:"")+"</span>",
+      '<span class="badge">'+esc(METH[e.method]||e.method)+"</span>",
+      ...e.genres.map(g=>'<span class="badge">'+esc(g)+"</span>")
+    ].join("");
+    const links=Object.entries(e.links).map(([s,u])=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(SRC[s]||s)+"</a>").join("");
+    const meta=[e.version?"版本 "+esc(e.version):"版本未提供",e.project?"專案 "+esc(e.project):"",e.status?"狀態 "+esc(e.status):"",e.first_seen?"收錄 "+esc(e.first_seen):""].filter(Boolean).join(" · ");
+    return '<article class="card"><div class="title">'+esc(e.title)+'</div><div class="meta">'+meta+'</div><div>'+badges+'</div><div class="links">'+links+"</div></article>";
+  }).join("")+(list.length>600?'<p class="meta">只顯示前 600 筆，請用搜尋或篩選縮小範圍。</p>':"");
+}
+fetch("data.json").then(r=>r.json()).then(d=>{
+  ENTRIES=d.entries;
+  fillSelect("source",Object.keys(SRC),SRC);
+  fillSelect("platform",Object.keys(PLAT),PLAT);
+  const genres=[...new Set(ENTRIES.flatMap(e=>e.genres))].sort();
+  fillSelect("genre",genres,null);
+  ["q","source","platform","genre","kind","sort"].forEach(id=>$(id).addEventListener("input",render));
+  render();
+}).catch(err=>{$("count").textContent="資料載入失敗："+err;});
+</script>
+</body>
+</html>
